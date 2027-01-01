@@ -67,31 +67,7 @@ REGIONS={'Afriques Subsahariennes','Amériques','Asie Intermédiaire','Asie Orie
 THEMES={'Anthropologie','Arts','Démographie','Doctrines de la Chine de Xi Jinping','Données qui changent la donne','Droit','Économie','Élections','Énergie et environnement','Genre','Guerre','Histoire','In Memoriam','Livres','Numérique','Politique','Religion','Santé publique','Science','Sécurité','Sport','Suds','Urbanisme'}
 FORMATS={'Pièces de doctrines','Brèves','Perspectives sur l’actualité','Études','Entretiens','Archives et discours','Comptes-rendus','Histoire en images','Dimanches'}
 def article_url(u):
-    return valid_url(u) and re.match(r'^/fr/\d{4}/\d{2}/\d{2}/[^/]+/?
-    with urlopen(Request(FEED,headers={'User-Agent':'ContinentPersonalReader/1.0 (RSS metadata only)','Accept':'application/rss+xml, application/xml, text/xml, */*'}),timeout=30) as resp:
-        data=resp.read(10_000_001)
-    if len(data)>10_000_000: raise RuntimeError('Feed too large')
-    rss=parse_feed(data)
-    merged={}
-    for row in rss:
-        if article_url(row['url']):
-            row['url']='https://legrandcontinent.eu'+urlparse(row['url']).path.rstrip('/')+'/'
-        merged[row['url']]=row
-    home=safe_listing(BASE); discover(home); add_listing(merged,home)
-    selected=[(label,urljoin(BASE,SECTIONS[group][label])) for group,label in [('Régions','Europe'),('Thèmes','Politique'),('Thèmes','Économie'),('Formats','Entretiens'),('Formats','Études'),('Formats','Dimanches')]]
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        for (label,url),links in zip(selected,pool.map(safe_listing,[u for _,u in selected])):
-            add_listing(merged,links,label)
-    items=sorted(merged.values(),key=lambda row:row['date'],reverse=True)[:100]
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        list(pool.map(enrich,[row for row in items if not row.get('image')][:36]))
-    sections={group:[{'name':label,'url':urljoin(BASE,path)} for label,path in entries.items()] for group,entries in SECTIONS.items()}
-    (SITE/'feed.js').write_text('window.CONTINENT_FEED='+json.dumps({'demo':False,'updated':datetime.now(timezone.utc).isoformat(),'items':items,'sections':sections},ensure_ascii=False)+';\n',encoding='utf-8')
-    for n in (192,512): icon(n)
-    print(f'{len(items)} publications')
-
-if __name__=='__main__': main()
-,urlparse(u).path)
+    return valid_url(u) and re.fullmatch(r'/fr/\d{4}/\d{2}/\d{2}/[^/]+/?',urlparse(u).path)
 def image_url(u):
     return valid_url(u) and '/wp-content/uploads/' in urlparse(u).path
 def clean(s): return ' '.join(s.split())
@@ -164,8 +140,22 @@ def main():
     with urlopen(Request(FEED,headers={'User-Agent':'ContinentPersonalReader/1.0 (RSS metadata only)','Accept':'application/rss+xml, application/xml, text/xml, */*'}),timeout=30) as resp:
         data=resp.read(10_000_001)
     if len(data)>10_000_000: raise RuntimeError('Feed too large')
-    items=parse_feed(data)
-    (SITE/'feed.js').write_text('window.CONTINENT_FEED='+json.dumps({'demo':False,'updated':datetime.now(timezone.utc).isoformat(),'items':items},ensure_ascii=False)+';\n',encoding='utf-8')
+    rss=parse_feed(data)
+    merged={}
+    for row in rss:
+        if article_url(row['url']):
+            row['url']='https://legrandcontinent.eu'+urlparse(row['url']).path.rstrip('/')+'/'
+        merged[row['url']]=row
+    home=safe_listing(BASE); discover(home); add_listing(merged,home)
+    selected=[(label,urljoin(BASE,SECTIONS[group][label])) for group,label in [('Régions','Europe'),('Thèmes','Politique'),('Thèmes','Économie'),('Formats','Entretiens'),('Formats','Études'),('Formats','Dimanches')]]
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        for (label,url),links in zip(selected,pool.map(safe_listing,[u for _,u in selected])):
+            add_listing(merged,links,label)
+    items=sorted(merged.values(),key=lambda row:row['date'],reverse=True)[:100]
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        list(pool.map(enrich,[row for row in items if not row.get('image')][:36]))
+    sections={group:[{'name':label,'url':urljoin(BASE,path)} for label,path in entries.items()] for group,entries in SECTIONS.items()}
+    (SITE/'feed.js').write_text('window.CONTINENT_FEED='+json.dumps({'demo':False,'updated':datetime.now(timezone.utc).isoformat(),'items':items,'sections':sections},ensure_ascii=False)+';\n',encoding='utf-8')
     for n in (192,512): icon(n)
     print(f'{len(items)} publications')
 
